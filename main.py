@@ -1,112 +1,56 @@
-"""Sigma(X) for up to 128 X < 2^62: trial division, deterministic
-Miller-Rabin (< 2^64), square splitting, Brent's Pollard rho.
-Reads /input/<id>.in, writes /output/<id>.out (MAKEFUN_INPUT_DIR /
-MAKEFUN_OUTPUT_DIR override the directories for local grading)."""
-
-from math import gcd, isqrt, prod
-from os import environ, listdir, makedirs
-
-_SMALL = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
-          59, 61, 67, 71, 73, 79, 83, 89, 97)
-_BASES = (2, 325, 9375, 28178, 450775, 9780504, 1795265022)
-
-
-def is_prime(n):
-    d = n - 1
-    s = (d & -d).bit_length() - 1
-    d >>= s
-    for a in _BASES:
-        a %= n
-        if a == 0:
-            continue
-        x = pow(a, d, n)
-        if x == 1 or x == n - 1:
-            continue
-        for _ in range(s - 1):
-            x = x * x % n
-            if x == n - 1:
-                break
-        else:
-            return False
-    return True
-
-
+from math import gcd,isqrt,prod
+from os import environ,listdir,makedirs
+P=(2,3,5,7,11,13,17,19,23,29,31,37)
+def prime(n):
+ d=n-1;s=(d&-d).bit_length()-1;d>>=s
+ for a in P:
+  x=pow(a,d,n)
+  if x in(1,n-1):continue
+  for _ in range(s-1):
+   x=x*x%n
+   if x==n-1:break
+  else:return False
+ return True
 def rho(n):
-    # A nontrivial factor of composite n, by Brent's Pollard rho.
-    c = 1
-    while True:
-        y, r, q, g = 2, 1, 1, 1
-        while g == 1:
-            x = y
-            for _ in range(r):
-                y = (y * y + c) % n
-            k = 0
-            while k < r and g == 1:
-                ys = y
-                for _ in range(min(128, r - k)):
-                    y = (y * y + c) % n
-                    q = q * (x - y) % n
-                g = gcd(q, n)
-                k += 128
-            r *= 2
-        if g == n:
-            g = 1
-            while g == 1:
-                ys = (ys * ys + c) % n
-                g = gcd(x - ys, n)
-        if g < n:
-            return g
-        c += 1
-
-
-def factor(n, fac):
-    # Add the prime factorisation of n > 1 into the dict fac.
-    for p in _SMALL:
-        if p * p > n:
-            break
-        if n % p == 0:
-            e = 0
-            while n % p == 0:
-                n //= p
-                e += 1
-            fac[p] = fac.get(p, 0) + e
-            if n == 1:
-                return
-    if n == 1:
-        return
-    if n < 9409 or is_prime(n):  # < 97^2: trial division already proved prime
-        fac[n] = fac.get(n, 0) + 1
-        return
-    r = isqrt(n)
-    if r * r == n:
-        sub = {}
-        factor(r, sub)
-        for p, e in sub.items():
-            fac[p] = fac.get(p, 0) + 2 * e
-        return
-    d = rho(n)
-    factor(d, fac)
-    factor(n // d, fac)
-
-
+ c=1
+ while True:
+  y=2;r=1;q=1;g=1
+  while g==1:
+   x=y
+   for _ in range(r):y=(y*y+c)%n
+   k=0
+   while k<r and g==1:
+    ys=y
+    for _ in range(min(64,r-k)):
+     y=(y*y+c)%n;q=q*(x-y)%n
+    g=gcd(q,n);k+=64
+   r*=2
+  if g==n:
+   g=1
+   while g==1:
+    ys=(ys*ys+c)%n;g=gcd(x-ys,n)
+  if g<n:return g
+  c+=1
+def fac(n,d):
+ for p in P:
+  if p*p>n:break
+  while n%p==0:
+   d[p]=d.get(p,0)+1;n//=p
+ if n==1:return
+ if n<1369:d[n]=d.get(n,0)+1;return
+ r=isqrt(n)
+ if r*r==n:
+  e={};fac(r,e)
+  for p,k in e.items():d[p]=d.get(p,0)+2*k
+ elif prime(n):d[n]=d.get(n,0)+1
+ else:
+  g=rho(n);fac(g,d);fac(n//g,d)
 def sigma(n):
-    fac = {}
-    factor(n, fac)
-    return prod((pow(p, e + 1) - 1) // (p - 1) for p, e in fac.items())
-
-
-def main():
-    src = environ.get("MAKEFUN_INPUT_DIR", "/input")
-    dst = environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    name = next(f for f in listdir(src) if f.endswith(".in"))
-    with open(f"{src}/{name}", "rb") as fh:
-        nums = list(map(int, fh.read().split()))
-    xs = nums[1:1 + nums[0]]
-    cache = {x: sigma(x) for x in set(xs)}  # factor each distinct X once
-    makedirs(dst, exist_ok=True)
-    with open(f"{dst}/{name[:-3]}.out", "w") as fh:
-        fh.write("\n".join(str(cache[x]) for x in xs) + "\n")
-
-
-if __name__ == "__main__":
-    main()
+ d={};fac(n,d)
+ return prod((p**(e+1)-1)//(p-1) for p,e in d.items())
+s=environ.get('MAKEFUN_INPUT_DIR','/input');t=environ.get('MAKEFUN_OUTPUT_DIR','/output')
+f=next(f for f in listdir(s)if f.endswith('.in'))
+a=list(map(int,open(f'{s}/{f}').read().split()))
+xs=a[1:a[0]+1];c={x:sigma(x) for x in set(xs)}
+makedirs(t,exist_ok=True)
+open(f'{t}/{f[:-3]}.out','w').write('\n'.join(map(str,map(c.get,xs)))+'\n')
