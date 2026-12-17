@@ -1,14 +1,9 @@
-"""Sigma(X), the sum of all positive divisors, for up to 128 X < 2^62.
+"""Sigma(X) for up to 128 X < 2^62: trial division, deterministic
+Miller-Rabin (< 2^64), square splitting, Brent's Pollard rho.
+Reads /input/<id>.in, writes /output/<id>.out (MAKEFUN_INPUT_DIR /
+MAKEFUN_OUTPUT_DIR override the directories for local grading)."""
 
-Trial division strips small factors, deterministic Miller-Rabin
-(bases valid below 2^64) decides primality, exact square roots split
-perfect squares, and Brent's Pollard rho with batched gcds factors
-the rest, retrying with a fresh constant when a run collapses.
-Reads /input/<id>.in, writes /output/<id>.out; MAKEFUN_INPUT_DIR and
-MAKEFUN_OUTPUT_DIR override those directories for local grading.
-"""
-
-from math import gcd, isqrt
+from math import gcd, isqrt, prod
 from os import environ, listdir, makedirs
 
 _SMALL = (2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53,
@@ -37,7 +32,7 @@ def is_prime(n):
 
 
 def rho(n):
-    """A nontrivial factor of composite n, by Brent's Pollard rho."""
+    # A nontrivial factor of composite n, by Brent's Pollard rho.
     c = 1
     while True:
         y, r, q, g = 2, 1, 1, 1
@@ -65,7 +60,7 @@ def rho(n):
 
 
 def factor(n, fac):
-    """Add the prime factorisation of n > 1 into the dict fac."""
+    # Add the prime factorisation of n > 1 into the dict fac.
     for p in _SMALL:
         if p * p > n:
             break
@@ -79,7 +74,7 @@ def factor(n, fac):
                 return
     if n == 1:
         return
-    if is_prime(n):
+    if n < 9409 or is_prime(n):  # < 97^2: trial division already proved prime
         fac[n] = fac.get(n, 0) + 1
         return
     r = isqrt(n)
@@ -97,10 +92,7 @@ def factor(n, fac):
 def sigma(n):
     fac = {}
     factor(n, fac)
-    total = 1
-    for p, e in fac.items():
-        total *= (pow(p, e + 1) - 1) // (p - 1)
-    return total
+    return prod((pow(p, e + 1) - 1) // (p - 1) for p, e in fac.items())
 
 
 def main():
@@ -109,15 +101,11 @@ def main():
     name = next(f for f in listdir(src) if f.endswith(".in"))
     with open(f"{src}/{name}", "rb") as fh:
         nums = list(map(int, fh.read().split()))
-    cache = {}
-    lines = []
-    for x in nums[1:1 + nums[0]]:
-        if x not in cache:
-            cache[x] = sigma(x)
-        lines.append(str(cache[x]))
+    xs = nums[1:1 + nums[0]]
+    cache = {x: sigma(x) for x in set(xs)}  # factor each distinct X once
     makedirs(dst, exist_ok=True)
     with open(f"{dst}/{name[:-3]}.out", "w") as fh:
-        fh.write("\n".join(lines) + "\n")
+        fh.write("\n".join(str(cache[x]) for x in xs) + "\n")
 
 
 if __name__ == "__main__":
